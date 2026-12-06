@@ -1,7 +1,7 @@
 // Rendering the sector: nebula, named worlds, the leviathan, lantern light.
 import { PALETTE, VIEW, WORLD } from './config.js';
 import { clamp } from './random.js';
-import { stormX, leviathanPos } from './sector.js';
+import { stormX, leviathanPos, CURRENTS, rivalPos } from './sector.js';
 import { lanternRadius } from './ship.js';
 
 export function cameraOf(state) {
@@ -38,10 +38,13 @@ export function drawWorld(ctx, state) {
   ctx.save();
   ctx.translate(-cam.x + shakeX, -cam.y + shakeY);
   drawStorm(ctx, state);
+  drawCurrents(ctx, state);
+  drawConstellation(ctx, state);
   drawWake(ctx, state);
   for (const site of state.sector.sites) if (site.discovered) drawSite(ctx, state, site);
   for (const rock of state.sector.asteroids) drawAsteroid(ctx, rock);
   drawLeviathan(ctx, state);
+  drawRival(ctx, state);
   if (state.scan) drawScan(ctx, state);
   drawShip(ctx, state);
   ctx.restore();
@@ -69,6 +72,49 @@ function drawStorm(ctx, state) {
   ctx.fillText('SOLSTICE STORM', sx, 44);
 }
 
+function drawCurrents(ctx, state) {
+  for (const lane of CURRENTS) {
+    ctx.strokeStyle = `rgba(${lane.color},0.20)`; ctx.lineWidth = 54; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); lane.points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+    ctx.strokeStyle = `rgba(${lane.color},0.75)`; ctx.lineWidth = 4; ctx.setLineDash([26, 30]); ctx.lineDashOffset = -state.time * 90;
+    ctx.beginPath(); lane.points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.setLineDash([]);
+    const [lx, ly] = lane.points[1];
+    ctx.font = 'bold 17px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = `rgba(${lane.color},0.95)`;
+    ctx.fillText(`~ ${lane.name.toUpperCase()} ~`, lx, ly - 46);
+  }
+}
+function drawConstellation(ctx, state) {
+  const charted = state.sector.sites.filter((s) => s.charted);
+  if (charted.length < 2) return;
+  ctx.strokeStyle = 'rgba(255,209,102,0.55)'; ctx.lineWidth = 2.5; ctx.setLineDash([3, 9]); ctx.lineCap = 'round';
+  ctx.beginPath(); charted.forEach((s, i) => (i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y))); ctx.stroke(); ctx.setLineDash([]);
+  for (const s of charted) { ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(s.x, s.y - s.r - 18, 5, 0, 6.29); ctx.fill(); }
+}
+function drawRival(ctx, state) {
+  const r = rivalPos(state.time);
+  for (let i = 0; i < 6; i += 1) {
+    const a = state.time * 0.9 + (i / 6) * 6.29;
+    const x = r.x + Math.cos(a) * 50; const y = r.y + Math.sin(a) * 36;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 26);
+    g.addColorStop(0, 'rgba(196,160,255,0.95)'); g.addColorStop(1, 'rgba(140,90,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 26, 0, 6.29); ctx.fill();
+  }
+  ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.angle);
+  ctx.fillStyle = '#4b2a7a';
+  ctx.beginPath(); ctx.moveTo(36, 0); ctx.lineTo(4, -15); ctx.lineTo(-28, -10); ctx.lineTo(-34, 0); ctx.lineTo(-28, 10); ctx.lineTo(4, 15); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(196,160,255,0.95)';
+  ctx.beginPath(); ctx.moveTo(-2, -10); ctx.lineTo(-32, -40); ctx.lineTo(-16, -6); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-2, 10); ctx.lineTo(-32, 40); ctx.lineTo(-16, 6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#efe6ff'; ctx.beginPath(); ctx.arc(11, 0, 8, 0, 6.29); ctx.fill();
+  ctx.restore();
+  ctx.font = 'bold 17px Georgia, serif'; ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(10,6,28,0.72)';
+  const label = `Sister Vane · ${r.charted}/8`;
+  const w = ctx.measureText(label).width + 24;
+  ctx.beginPath(); ctx.roundRect(r.x - w / 2, r.y - 86, w, 30, 8); ctx.fill();
+  ctx.fillStyle = '#d9c6ff'; ctx.fillText(label, r.x, r.y - 65);
+}
 function drawWake(ctx, state) {
   const wake = state.ship.wake;
   if (wake.length < 2) return;

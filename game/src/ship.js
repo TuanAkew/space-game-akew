@@ -1,7 +1,7 @@
 // The lantern-ship: thrust, drift, brake, scan — and what the dark does back.
 import { SHIP, WORLD } from './config.js';
 import { clamp, dist } from './random.js';
-import { stormX, leviathanPos } from './sector.js';
+import { stormX, leviathanPos, currentAt } from './sector.js';
 
 export function makeShip() {
   return { x: 420, y: 900, vx: 0, vy: 0, angle: -0.5, thrusting: false, wake: [] };
@@ -31,7 +31,7 @@ export function stepShip(state, input, dt) {
     ship.vx += (ax / len) * SHIP.thrust * dt;
     ship.vy += (ay / len) * SHIP.thrust * dt;
     ship.angle = Math.atan2(ay, ax);
-    const burn = SHIP.fuelPerThrustSecond * (state.upgrades.includes('sails') ? 0.6 : 1);
+    const burn = SHIP.fuelPerThrustSecond * (state.upgrades.includes('sails') ? 0.6 : 1) * (state.inCurrent ? 0.55 : 1);
     state.fuel = Math.max(0, state.fuel - burn * dt);
   }
   // The Blackglass Eye pulls; drifting past it is a route, not an accident.
@@ -43,6 +43,13 @@ export function stepShip(state, input, dt) {
       ship.vx += ((site.x - ship.x) / d) * pull;
       ship.vy += ((site.y - ship.y) / d) * pull;
     }
+  }
+  const lane = currentAt(ship.x, ship.y);
+  state.inCurrent = lane ? lane.name : null;
+  if (lane && !input.brake) {
+    ship.vx += lane.dx * 62 * lane.strength * dt;
+    ship.vy += lane.dy * 62 * lane.strength * dt;
+    if (lane.strength > 0.55) state.charge = clamp(state.charge + 2.4 * dt, 0, 100);
   }
   const damp = input.brake ? SHIP.brakeDamping : SHIP.driftDamping;
   const keep = Math.exp(-damp * dt);

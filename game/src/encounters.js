@@ -7,7 +7,21 @@ function yieldText(y) {
   return [fmt('Fuel', y.fuel), fmt('Hull', y.hull), fmt('Relics', y.relics)].filter(Boolean).join(' · ') || 'No cargo';
 }
 
-// Three ways to leave a place: take everything and pay, take carefully, or chart and go.
+// Each place also answers to one crew specialist — a fourth, personal bargain.
+const SPECIALISTS = {
+  ember: { crew: 1, title: 'Ivo vents the furnace', text: 'Engineer Ivo rides the vapour jets and bottles them clean.', yields: { fuel: 18, relics: 1 } },
+  ice: { crew: 0, title: 'Mara listens to the bell', text: 'Navigator Mara charts by the ice-moon\'s ringing tone.', yields: { hull: 14, relics: 2 } },
+  ringed: { crew: 2, title: 'Sef nets the golden ice', text: 'Lookout Sef times the ring-shed and nets it whole.', yields: { fuel: 14, relics: 3 } },
+  ark: { crew: 2, title: 'Sef answers the knocking', text: 'Lookout Sef knocks back. Something slides a relic through the hatch.', yields: { relics: 4, hull: -4 } },
+  reef: { crew: 0, title: 'Mara tunes the reef-song', text: 'Navigator Mara harmonises the scan; the coral opens.', yields: { relics: 3, fuel: 6 } },
+  shrine: { crew: 1, title: 'Ivo grounds the lightning', text: 'Engineer Ivo chains the storm into the scanner banks.', yields: { fuel: 12, relics: 2 } },
+  anomaly: { crew: 0, title: 'Mara slingshots the Eye', text: 'Navigator Mara plots a gravity sling no chart admits.', yields: { relics: 5, fuel: 10, hull: -8 } },
+  comet: { crew: 1, title: 'Ivo rides the comet tail', text: 'Engineer Ivo surfs the frozen tail and skims its fuel.', yields: { fuel: 24, relics: 1 } },
+  garden: { crew: 2, title: 'Sef feeds the moths', text: 'Lookout Sef trades lantern-glow for moth-silk repairs.', yields: { hull: 20, relics: 2 } },
+  wreck: { crew: 0, title: 'Mara reads the last chart', text: 'Navigator Mara finishes her predecessor\'s sentence.', yields: { relics: 3, fuel: 8 } },
+};
+
+// Three ways to leave a place, plus the specialist who knows it best.
 export function choicesFor(state, site) {
   if (site.gate) {
     const charted = chartedCount(state);
@@ -40,6 +54,8 @@ export function choicesFor(state, site) {
       yields: {},
     },
   ];
+  const spec = SPECIALISTS[site.kind];
+  if (spec && !site.visited) choices.push({ ...spec, specialist: true });
   if (site.shop) {
     for (const up of UPGRADES) {
       if (!state.upgrades.includes(up.id)) {
@@ -71,6 +87,11 @@ export function applyChoice(state, site, choice) {
     if (choice.upgrade.id === 'keel') { state.maxHull += 40; state.hull += 40; }
     state.log.unshift({ text: `Fitted ${choice.upgrade.name}. The ship feels less like prey.`, kind: 'find' });
   }
+  if (state.crew) {
+    if (choice.specialist) state.crew[choice.crew].morale = clamp(state.crew[choice.crew].morale + 7, 0, 100);
+    else if (choice.title.startsWith('Take everything') || choice.title.startsWith('Strip')) state.crew.forEach((c) => { c.morale = clamp(c.morale - 4, 0, 100); });
+    else if (choice.title === 'Work carefully') state.crew.forEach((c) => { c.morale = clamp(c.morale + 2, 0, 100); });
+  }
   const y = choice.yields || {};
   state.fuel = clamp(state.fuel + (y.fuel || 0), 0, 120);
   state.hull = clamp(state.hull + (y.hull || 0), 0, state.maxHull);
@@ -89,6 +110,7 @@ export function applyChoice(state, site, choice) {
 export function checkEnding(state) {
   if (state.screen !== 'play') return;
   if (state.hull <= 0) { state.screen = 'lost'; state.endReason = 'The hull gave out in the dark between places.'; }
+  else if (state.rivalCharted >= SITES_TO_CHART && chartedCount(state) < SITES_TO_CHART) { state.screen = 'lost'; state.endReason = 'Sister Vane charted eight true places first. The Gate opened for her lanterns.'; }
   else if (state.timeLeft <= 0) { state.screen = 'lost'; state.endReason = 'The solstice closed over the sector. The chart goes unfinished.'; }
   else if (state.fuel <= 0 && Math.hypot(state.ship.vx, state.ship.vy) < 8) {
     state.screen = 'lost'; state.endReason = 'Stranded, lanterns dimming, too far from anywhere that burns.';

@@ -12,6 +12,11 @@ the solstice storm closes the sector — while a leviathan circles the dark and 
 a fuel decision. Relics buy upgrades at the Tallow Buoy: wider lanterns, ion sails, a plated
 keel, a deep scanner.
 
+Ride the three star-currents for cheap crossings, keep Mara, Ivo and Sef believing —
+each place answers to one crew specialist with a bargain of their own — and out-chart
+Sister Vane, the rival cartographer racing you to the Gate on violet lanterns. Charted
+places link into a golden constellation across the sector chart.
+
 Controls: WASD/arrows thrust and drift, Shift brake, SPACE scan pulse, E dock, 1–7 choose, R restart.
 
 ## Run it

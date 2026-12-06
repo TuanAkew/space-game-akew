@@ -24,7 +24,12 @@ function newGame() {
     fuel: START.fuel, hull: START.hull, maxHull: START.hull,
     charge: START.charge, relics: START.relics, upgrades: [],
     scan: null, docked: null, nearSite: null, choiceRects: [],
-    hurtCooldown: 0, shake: 0, inStorm: false, leviathanNear: false, endReason: '',
+    hurtCooldown: 0, shake: 0, inStorm: false, leviathanNear: false, endReason: '', inCurrent: null,
+    crew: [
+      { name: 'Mara', role: 'navigator', morale: 82 },
+      { name: 'Ivo', role: 'engineer', morale: 76 },
+      { name: 'Sef', role: 'lookout', morale: 88 },
+    ], rivalCharted: 0, rivalWarned: false,
     log: [{ text: 'Lanterns lit. Vesper Ember burns to the north-east; the dark is uncharted.', kind: 'find' }],
   };
 }
@@ -81,6 +86,11 @@ function frame(now) {
     if (!state.docked) stepShip(state, input, dt);
     else { state.charge = Math.min(100, state.charge + dt * 5); }
     state.nearSite = nearestDockable(state);
+    state.rivalCharted = Math.min(8, Math.floor(state.time / 48));
+    if (state.rivalCharted >= 6 && !state.rivalWarned) {
+      state.rivalWarned = true;
+      state.log.unshift({ text: 'Sister Vane has charted six places. Her violet lanterns are gaining.', kind: 'warn' });
+    }
     checkEnding(state);
   } else if (shot) {
     state.nearSite = nearestDockable(state);

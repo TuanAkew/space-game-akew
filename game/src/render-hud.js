@@ -2,6 +2,7 @@
 import { PALETTE, SITES_TO_CHART, VIEW, WORLD } from './config.js';
 import { chartedCount, surveyPercent, yieldText } from './encounters.js';
 import { speedOf } from './ship.js';
+import { rivalPos } from './sector.js';
 
 function panel(ctx, x, y, w, h) {
   ctx.fillStyle = PALETTE.panel;
@@ -44,6 +45,7 @@ export function drawHud(ctx, state) {
     ctx.fillText(state.upgrades.join(' · '), 118, 212);
   }
 
+  drawExpedition(ctx, state);
   drawChart(ctx, state);
   drawLog(ctx, state);
   drawPrompt(ctx, state);
@@ -52,6 +54,26 @@ export function drawHud(ctx, state) {
   if (state.screen === 'won' || state.screen === 'lost') drawEnding(ctx, state);
 }
 
+function drawExpedition(ctx, state) {
+  if (!state.crew) return;
+  const x = 16; const y = 486; const w = 252; const h = 168;
+  panel(ctx, x, y, w, h);
+  ctx.textAlign = 'left'; ctx.fillStyle = PALETTE.brass; ctx.font = 'bold 15px Georgia, serif';
+  ctx.fillText('CREW · RIVAL · CURRENT', x + 16, y + 25);
+  ctx.font = '14.5px Georgia, serif';
+  state.crew.forEach((c, i) => {
+    const cy = y + 50 + i * 24;
+    ctx.fillStyle = PALETTE.parchment; ctx.fillText(`${c.name} · ${c.role}`, x + 16, cy);
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.beginPath(); ctx.roundRect(x + 158, cy - 10, 62, 9, 4); ctx.fill();
+    ctx.fillStyle = c.morale < 45 ? PALETTE.coral : PALETTE.teal;
+    ctx.beginPath(); ctx.roundRect(x + 158, cy - 10, Math.max(9, 62 * c.morale / 100), 9, 4); ctx.fill();
+  });
+  ctx.fillStyle = '#d9c6ff'; ctx.font = 'bold 14.5px Georgia, serif';
+  ctx.fillText(`Sister Vane charted ${state.rivalCharted ?? 0}/8`, x + 16, y + 132);
+  ctx.fillStyle = state.inCurrent ? '#ffd166' : '#8b93b8';
+  ctx.fillText(state.inCurrent ? `Riding the ${state.inCurrent}` : 'No current under the keel', x + 16, y + 154);
+}
 function drawChart(ctx, state) {
   const x = 982, y = 14, w = 282, h = 196;
   panel(ctx, x, y, w, h);
@@ -60,6 +82,16 @@ function drawChart(ctx, state) {
   const mx = x + 16, my = y + 38, mw = w - 32, mh = h - 54;
   ctx.fillStyle = 'rgba(20,26,64,0.9)';
   ctx.beginPath(); ctx.roundRect(mx, my, mw, mh, 8); ctx.fill();
+  const charted = state.sector.sites.filter((s) => s.charted);
+  if (charted.length > 1) {
+    ctx.strokeStyle = 'rgba(255,209,102,0.8)'; ctx.lineWidth = 1.6; ctx.setLineDash([3, 4]);
+    ctx.beginPath();
+    charted.forEach((s, i) => {
+      const px = mx + (s.x / WORLD.width) * mw; const py = my + (s.y / WORLD.height) * mh;
+      if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+    });
+    ctx.stroke(); ctx.setLineDash([]);
+  }
   for (const site of state.sector.sites) {
     if (!site.discovered) continue;
     const px = mx + (site.x / WORLD.width) * mw, py = my + (site.y / WORLD.height) * mh;
@@ -67,6 +99,9 @@ function drawChart(ctx, state) {
     ctx.beginPath(); ctx.arc(px, py, site.gate ? 6 : 4.5, 0, 6.29); ctx.fill();
     if (site.gate) { ctx.strokeStyle = PALETTE.teal; ctx.beginPath(); ctx.arc(px, py, 10, 0, 6.29); ctx.stroke(); }
   }
+  const rival = rivalPos(state.time);
+  ctx.fillStyle = '#c4a0ff';
+  ctx.beginPath(); ctx.arc(mx + (rival.x / WORLD.width) * mw, my + (rival.y / WORLD.height) * mh, 4.5, 0, 6.29); ctx.fill();
   const sx = mx + (state.ship.x / WORLD.width) * mw, sy = my + (state.ship.y / WORLD.height) * mh;
   ctx.fillStyle = '#fff'; ctx.strokeStyle = PALETTE.amber; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(sx, sy, 5, 0, 6.29); ctx.fill(); ctx.stroke();
@@ -104,6 +139,7 @@ function drawPrompt(ctx, state) {
   if (state.screen !== 'play' || state.docked) return;
   let text = 'WASD thrust · Shift brake · SPACE scan · E dock';
   if (state.nearSite) text = `E — dock at ${state.nearSite.name}`;
+  else if (state.inCurrent) text = `Riding the ${state.inCurrent} — cheap miles, hold Shift to brake out`;
   else if (state.inStorm) text = '⚡ In the storm: hull burns, scanner drinks lightning — get out or use it';
   else if (state.leviathanNear) text = '🐋 The leviathan is near. Keep your lanterns between you and it.';
   else if (state.fuel < 18) text = 'Fuel low — the next place you strip may be the one that saves you';

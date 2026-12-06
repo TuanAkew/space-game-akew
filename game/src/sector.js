@@ -18,6 +18,39 @@ const SITE_DEFS = [
   { kind: 'gate', name: 'The Wake Gate', x: 3420, y: 700, r: 84, colors: ['#a8fff2', '#43d9c3', '#0d5f56'], blurb: 'The way home. It opens for a chart of eight true places.', yields: { fuel: 0, relics: 0, hull: 0 }, gate: true },
 ];
 
+// Star-currents: ride them to cross the sector cheaply, fight them and burn.
+export const CURRENTS = [
+  { name: 'Violet Current', color: '154,123,255', points: [[420, 900], [900, 700], [1180, 420], [1750, 760], [2320, 480]] },
+  { name: 'Amber Current', color: '255,179,71', points: [[420, 900], [900, 1250], [1560, 1400], [2250, 1850], [3050, 1700]] },
+  { name: 'Wake Current', color: '67,217,195', points: [[2050, 1180], [2750, 1050], [3420, 700]] },
+];
+export function currentAt(x, y) {
+  let best = null;
+  for (const lane of CURRENTS) {
+    for (let i = 0; i < lane.points.length - 1; i += 1) {
+      const [ax, ay] = lane.points[i]; const [bx, by] = lane.points[i + 1];
+      const dx = bx - ax; const dy = by - ay; const len2 = dx * dx + dy * dy;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len2));
+      const px = ax + dx * t; const py = ay + dy * t;
+      const d = Math.hypot(x - px, y - py);
+      if (d < 135 && (!best || d < best.d)) {
+        const len = Math.sqrt(len2);
+        best = { name: lane.name, dx: dx / len, dy: dy / len, strength: 1 - d / 135, d };
+      }
+    }
+  }
+  return best;
+}
+// Sister Vane, rival cartographer, races the same chart on a violet lantern-ship.
+const RIVAL_ROUTE = [[620, 620], [1180, 420], [1750, 760], [2320, 480], [900, 1250], [1560, 1400], [2250, 1850], [3050, 1700], [3420, 700]];
+export function rivalPos(time) {
+  const seg = Math.min(RIVAL_ROUTE.length - 2, Math.floor(time / 48));
+  const t = Math.min(1, (time - seg * 48) / 48);
+  const [ax, ay] = RIVAL_ROUTE[seg]; const [bx, by] = RIVAL_ROUTE[seg + 1];
+  const ease = t * t * (3 - 2 * t);
+  return { x: ax + (bx - ax) * ease, y: ay + (by - ay) * ease, angle: Math.atan2(by - ay, bx - ax), charted: Math.min(8, seg + (t > 0.92 ? 1 : 0)) };
+}
+
 export function makeSector(seed) {
   const rand = mulberry32(seed);
   const sites = SITE_DEFS.map((d, i) => ({
